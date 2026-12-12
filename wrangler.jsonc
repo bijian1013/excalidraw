@@ -1,0 +1,12 @@
+{
+  // Cloudflare Workers 部署配置：把 excalidraw-app 的构建产物作为静态网站部署
+  // (后续 api/sandbox 后端接口也将运行在同一个 Worker 里)
+  "name": "bijian-whiteboard",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // `pnpm build` 的输出目录（见根目录 package.json 的 build 脚本）
+    "directory": "excalidraw-app/build",
+    // 未知路径返回应用自带的 404.html（白板是 hash 路由，不需要其他跳转规则）
+    "not_found_handling": "404-page"
+  }
+}
