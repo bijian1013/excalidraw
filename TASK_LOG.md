@@ -16,7 +16,7 @@
 - [x] Agent 读代码(出题前功课，见第二节)
 - [x] 本地跑通原版白板(pnpm start,http://localhost:3001,本人亲自画图验收)
 - [x] 部署原版到 Cloudflare(部署通路打通)
-- [ ] 云端 VS Code 单独跑通(OpenLabs 沙箱)
+- [~] 云端 VS Code: 服务器侧全部验证通过;浏览器验收因国内网络受限暂缓(见改卷记录)
 - [ ] 后端 API(Cloudflare Worker 函数，token 只存后端)
 - [ ] 工具栏「VS Code」按钮 + iframe 嵌入
 - [ ] 按作业第 1 节 5 条验收标准逐条验收
@@ -57,8 +57,26 @@
 - 网络事实： 本人所在网络无法直连 `*.workers.dev`(超时)，评分方访问不受
   影响；最终交付将按作业建议附屏幕录像。
 
+### 2026-12-13 云端 VS Code 跑通与网络诊断(任务 5)
+
+- 全流程成功: 开机 → 装 code-server 4.146.0(8080 端口,--auth none)→ 拿预览链接。
+- 服务器侧验收: python3 -V → 3.12.15;预置 ~/hello.py;python3 hello.py → 输出 hello。
+- 浏览器验收遇阻: 本人网络打开预览链接报 "The editor failed to load"。
+- 诊断过程(实测数据):
+  - 本人网络 → 预览代理: 首页 5.8KB/3.2s 正常;workbench.js(5.67MB)均速仅
+    ~13KB/s,90 秒拉不完 → 浏览器放弃,报错。
+  - 云端机房 → 预览代理(对照实验): 同一文件 0.99 秒 / 5.7MB/s,全速。
+  - 结论: OpenLabs 预览代理完全健康,瓶颈在国内出海链路带宽。海外用户
+    (含评分方)不受影响。
+- 期间发现并修复: 脚本重跑导致机器上出现两个 code-server 实例,已清理为单实例。
+- 处理: 停机保额度(停机不计时,文件与已装组件保留,重启秒级)。浏览器验收
+  待网络条件合适时补做;交付按作业惯例附屏幕录像。
+- 当日额度实际消耗: 约 21.5 分钟 / 3 小时。
+
 ## 四、沉淀的规则(下次 agent 不得再犯)
 
 1. 部署一律走 Git push → Cloudflare 自动构建，**禁止本地 build + wrangler deploy**。
 2. OPENLABS_TOKEN 只存服务器端(Cloudflare 环境变量/secret),不进前端、不进 Git、不进聊天。
 3. 提交前过仓库钩子(lint-staged / prettier);改动遵循仓库 CLAUDE.md 的规范。
+4. 沙箱用完即停: 不要让机器空转烧每日 3 小时额度;验证间隙一律 stop。
+5. 长脚本写成 .py 文件再执行,不要内联传给 python -c(Windows PowerShell 会吃引号)。
