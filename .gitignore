@@ -33,4 +33,9 @@ meta*.json
 .npmrc
 worker-bundle.mjs
 worker-harness.mjs
+worker-local-server.mjs
+vscode-button-test.mjs
+vscode-debug.mjs
+vscode-local-test-*.png
+vscode-debug.png
 dist-check

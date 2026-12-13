@@ -19,6 +19,11 @@ import { openConfirmModal } from "@excalidraw/excalidraw/components/OverwriteCon
 import { ShareableLinkDialog } from "@excalidraw/excalidraw/components/ShareableLinkDialog";
 import Trans from "@excalidraw/excalidraw/components/Trans";
 import {
+  VsCodeEmbed,
+  isVsCodeElement,
+  isVsCodeUrl,
+} from "./components/VsCodeEmbed";
+import {
   APP_NAME,
   EVENT,
   VERSION_TIMEOUT,
@@ -180,10 +185,10 @@ let pwaEvent: BeforeInstallPromptEvent | null = null;
 // used the app for some time, etc.)
 window.addEventListener(
   "beforeinstallprompt",
-  (event: BeforeInstallPromptEvent) => {
+  (event) => {
     // prevent Chrome <= 67 from automatically showing the prompt
     event.preventDefault();
-    // cache for later use
+    // cache for later
     pwaEvent = event;
   },
 );
@@ -1019,6 +1024,14 @@ const ExcalidrawWrapper = () => {
             });
           }
         }}
+        // AI Builder (Lesson 1): cloud VS Code embeds — allow our sandbox
+        // preview domain (falls back to the built-in allowlist for the rest)
+        validateEmbeddable={(url) => (isVsCodeUrl(url) ? true : undefined)}
+        // …and render VS Code elements with our own iframe (no sandbox attr,
+        // code-server needs full browser capabilities)
+        renderEmbeddable={(element) =>
+          isVsCodeElement(element) ? <VsCodeEmbed element={element} /> : null
+        }
       >
         {collabAPI && isCollabAvailable && (
           <Region area="top-right">
@@ -1233,9 +1246,9 @@ const ExcalidrawWrapper = () => {
             },
             {
               label: t("labels.discordChat"),
+              icon: DiscordIcon,
               category: DEFAULT_CATEGORIES.links,
               predicate: true,
-              icon: DiscordIcon,
               keywords: [
                 "chat",
                 "talk",

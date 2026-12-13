@@ -157,6 +157,14 @@ export default defineConfig(({ mode }) => {
       port: Number(envVars.VITE_APP_PORT || 3000),
       // open the browser
       open: true,
+      // AI Builder (Lesson 1): local dev only — proxy /api to the Node
+      // worker harness (`node worker-local-server.mjs` at the repo root) so
+      // the full cloud-VS Code flow can be tested without deploying.
+      // Production builds are unaffected: Cloudflare serves /api from the
+      // Worker itself (same origin).
+      proxy: {
+        "/api": "http://127.0.0.1:8788",
+      },
     },
     // We need to specify the envDir since now there are no
     //more located in parallel with the vite.config.ts file but in parent dir
@@ -323,7 +331,7 @@ export default defineConfig(({ mode }) => {
               // the background - the files stay at the urls an older
               // stylesheet lists.
               urlPattern: new RegExp(
-                "^https://fonts\\.googleapis\\.com/css2\\?",
+                "^https:\\/\\/fonts\\.googleapis\\.com\\/css2\\?",
               ),
               handler: "StaleWhileRevalidate",
               options: {
