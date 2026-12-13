@@ -25,3 +25,12 @@ dev-dist
 html
 meta*.json
 .claude
+
+# wrangler local dev secrets (never commit)
+.dev.vars
+
+# AI Builder assignment: local-only files (never commit)
+.npmrc
+worker-bundle.mjs
+worker-harness.mjs
+dist-check
