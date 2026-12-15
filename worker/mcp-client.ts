@@ -36,6 +36,8 @@ export class McpClient {
     private readonly apiKey: string,
     private readonly dispatcher: McpDispatcher = (request) =>
       fetch(request, { signal: AbortSignal.timeout(30_000) }),
+    /** tag recorded in the call log (x-mcp-client header), e.g. "chat" */
+    private readonly clientTag?: string,
   ) {}
 
   private async rpc(method: string, params?: unknown): Promise<Record<string, unknown>> {
@@ -45,6 +47,7 @@ export class McpClient {
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
         authorization: `Bearer ${this.apiKey}`,
+        ...(this.clientTag ? { "x-mcp-client": this.clientTag } : {}),
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     });

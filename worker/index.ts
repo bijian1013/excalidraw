@@ -18,6 +18,7 @@
  */
 
 export { BoardStore } from "./board-store";
+export { RunStore } from "./run-store";
 
 import { handleChat } from "./chat";
 import { handleBoardGet, handleMcp } from "./mcp";

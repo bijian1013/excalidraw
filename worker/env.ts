@@ -15,4 +15,6 @@ export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   /** one BoardStore Durable Object per board id */
   BOARD_STORE: DurableObjectNamespace;
+  /** the MCP call log (Item 6 after-hook) — single "global" object */
+  RUN_STORE: DurableObjectNamespace;
 }

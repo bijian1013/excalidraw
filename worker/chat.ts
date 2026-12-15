@@ -105,8 +105,11 @@ export async function handleChat(request: Request, env: Env): Promise<Response> 
 
   // the MCP client — same door as every other client (auth + tools + hooks),
   // reached in-process: a Worker cannot fetch its own forwarded public URL
-  const mcp = new McpClient("https://board.internal/api/mcp", env.MCP_KEY, (req) =>
-    handleMcp(req, env),
+  const mcp = new McpClient(
+    "https://board.internal/api/mcp",
+    env.MCP_KEY,
+    (req) => handleMcp(req, env),
+    "chat",
   );
   let tools: McpToolInfo[] = [];
   try {

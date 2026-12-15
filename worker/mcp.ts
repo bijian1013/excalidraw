@@ -20,6 +20,7 @@ import { z } from "zod";
 
 import { layoutBoard, type BoardItem, type LayoutMode } from "./layout";
 import { registerCodeTools } from "./code-tools";
+import { makeHooked } from "./hooks";
 import { timingSafeEqualStr } from "./auth";
 import type { Env } from "./env";
 
@@ -118,10 +119,21 @@ const text = (t: string) => ({
 });
 
 // ---------------------------------------------------------------------------
-// tool registration
+// tool registration (every handler wrapped with the Item 6 hooks:
+// before-hook CPU gate on code_run, after-hook call logging)
 // ---------------------------------------------------------------------------
 
-function registerTools(server: McpServer, env: Env): void {
+function sniffClient(ua: string | null): string | null {
+  if (!ua) return null;
+  if (/claude/i.test(ua)) return "claude-code";
+  if (/codex/i.test(ua)) return "codex";
+  if (/kimi/i.test(ua)) return "kimi";
+  return null;
+}
+
+function registerTools(server: McpServer, env: Env, client: string): void {
+  const hooked = makeHooked(env, client);
+
   server.registerTool(
     "board_read",
     {
@@ -130,12 +142,15 @@ function registerTools(server: McpServer, env: Env): void {
         "Read all items of a board: ids, types, text, layout mode, positions and sizes.",
       inputSchema: { boardId: boardIdSchema },
     },
-    async ({ boardId }) => {
-      const { version, mode, items } = await readBoard(env, boardId);
-      return text(
-        JSON.stringify({ boardId, version, mode, itemCount: items.length, items }, null, 2),
-      );
-    },
+    hooked(
+      "board_read",
+      async ({ boardId }) => {
+        const { version, mode, items } = await readBoard(env, boardId);
+        return text(
+          JSON.stringify({ boardId, version, mode, itemCount: items.length, items }, null, 2),
+        );
+      },
+    ),
   );
 
   server.registerTool(
@@ -152,39 +167,42 @@ function registerTools(server: McpServer, env: Env): void {
         items: z.array(itemSchema).min(1).max(60),
       },
     },
-    async ({ boardId, items }) => {
-      const { items: current, mode } = await readBoard(env, boardId);
-      const byId = new Map(current.map((i) => [i.id, i]));
-      for (const it of items as Array<z.infer<typeof itemSchema>>) {
-        byId.set(it.id, {
-          id: it.id,
-          type: it.type,
-          text: it.text ?? "",
-          props: it.props,
-          x: null,
-          y: null,
-          w: null,
-          h: null,
-        });
-      }
-      const all = [...byId.values()];
-      const { items: laid, problems } = layoutBoard(all, mode);
-      const version = await writeBoard(env, boardId, laid, mode);
-      return text(
-        JSON.stringify(
-          {
-            boardId,
-            version,
-            written: items.length,
-            totalItems: laid.length,
-            layoutMode: mode,
-            warnings: problems,
-          },
-          null,
-          2,
-        ),
-      );
-    },
+    hooked(
+      "board_write",
+      async ({ boardId, items }) => {
+        const { items: current, mode } = await readBoard(env, boardId);
+        const byId = new Map(current.map((i) => [i.id, i]));
+        for (const it of items as Array<z.infer<typeof itemSchema>>) {
+          byId.set(it.id, {
+            id: it.id,
+            type: it.type,
+            text: it.text ?? "",
+            props: it.props,
+            x: null,
+            y: null,
+            w: null,
+            h: null,
+          });
+        }
+        const all = [...byId.values()];
+        const { items: laid, problems } = layoutBoard(all, mode);
+        const version = await writeBoard(env, boardId, laid, mode);
+        return text(
+          JSON.stringify(
+            {
+              boardId,
+              version,
+              written: items.length,
+              totalItems: laid.length,
+              layoutMode: mode,
+              warnings: problems,
+            },
+            null,
+            2,
+          ),
+        );
+      },
+    ),
   );
 
   server.registerTool(
@@ -199,18 +217,21 @@ function registerTools(server: McpServer, env: Env): void {
         mode: z.enum(["document", "grid", "flow"]).describe("layout mode"),
       },
     },
-    async ({ boardId, mode }) => {
-      const { items } = await readBoard(env, boardId);
-      const { items: laid, problems } = layoutBoard(items, mode);
-      const version = await writeBoard(env, boardId, laid, mode);
-      return text(
-        JSON.stringify(
-          { boardId, version, itemCount: laid.length, mode, warnings: problems },
-          null,
-          2,
-        ),
-      );
-    },
+    hooked(
+      "board_layout",
+      async ({ boardId, mode }) => {
+        const { items } = await readBoard(env, boardId);
+        const { items: laid, problems } = layoutBoard(items, mode);
+        const version = await writeBoard(env, boardId, laid, mode);
+        return text(
+          JSON.stringify(
+            { boardId, version, itemCount: laid.length, mode, warnings: problems },
+            null,
+            2,
+          ),
+        );
+      },
+    ),
   );
 
   server.registerTool(
@@ -223,16 +244,19 @@ function registerTools(server: McpServer, env: Env): void {
         ids: z.array(z.string()).min(1).max(60),
       },
     },
-    async ({ boardId, ids }) => {
-      const res = await stub(env, boardId).fetch("https://board-store/delete", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ids }),
-      });
-      if (!res.ok) throw new Error(`board store delete failed (${res.status})`);
-      const data = (await res.json()) as { version: number };
-      return text(JSON.stringify({ boardId, deleted: ids.length, version: data.version }));
-    },
+    hooked(
+      "board_delete",
+      async ({ boardId, ids }) => {
+        const res = await stub(env, boardId).fetch("https://board-store/delete", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ids }),
+        });
+        if (!res.ok) throw new Error(`board store delete failed (${res.status})`);
+        const data = (await res.json()) as { version: number };
+        return text(JSON.stringify({ boardId, deleted: ids.length, version: data.version }));
+      },
+    ),
   );
 
   server.registerTool(
@@ -242,18 +266,22 @@ function registerTools(server: McpServer, env: Env): void {
       description: "Remove ALL items from a board (human-drawn elements are not affected).",
       inputSchema: { boardId: boardIdSchema },
     },
-    async ({ boardId }) => {
-      const res = await stub(env, boardId).fetch("https://board-store/clear", {
-        method: "POST",
-      });
-      if (!res.ok) throw new Error(`board store clear failed (${res.status})`);
-      const data = (await res.json()) as { version: number };
-      return text(JSON.stringify({ boardId, cleared: true, version: data.version }));
-    },
+    hooked(
+      "board_clear",
+      async ({ boardId }) => {
+        const res = await stub(env, boardId).fetch("https://board-store/clear", {
+          method: "POST",
+        });
+        if (!res.ok) throw new Error(`board store clear failed (${res.status})`);
+        const data = (await res.json()) as { version: number };
+        return text(JSON.stringify({ boardId, cleared: true, version: data.version }));
+      },
+    ),
   );
 
   // Lesson 2 Items 3–4: write / open / run code in the cloud VS Code
-  registerCodeTools(server, env);
+  // (+ machine_status and runs_recent from Item 6)
+  registerCodeTools(server, env, client);
 }
 
 // ---------------------------------------------------------------------------
@@ -274,9 +302,14 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
 
   // stateless: a fresh server + transport per request (Workers instances
   // don't share memory); enableJsonResponse: POST answers with plain JSON
-  // instead of an SSE stream
+  // instead of an SSE stream. Each request's tool set captures the client
+  // identity for the call log (assignment Item 6).
+  const client =
+    request.headers.get("x-mcp-client") ??
+    sniffClient(request.headers.get("user-agent")) ??
+    "external";
   const server = new McpServer({ name: "my-board", version: "1.0.0" });
-  registerTools(server, env);
+  registerTools(server, env, client);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
