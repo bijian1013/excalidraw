@@ -1,0 +1,48 @@
+# AI Builder Lesson 2 (Item 6) — the nightly routine.
+#
+# Runs every night at 23:00 Beijing time (cron is UTC: 0 15 * * *) and on
+# demand (workflow_dispatch). The job is an MCP client of our own /api/mcp:
+# it calls runs_recent, the numbers are computed in code, DeepSeek writes
+# only the prose, and the report is committed as reports/YYYY-MM-DD.md.
+#
+# Notes (assignment §12): cron often runs a few minutes late; schedules only
+# run on the default branch; secrets cannot be used in a step's `if` — they
+# are copied into step env directly.
+name: nightly-report
+
+on:
+  schedule:
+    - cron: "0 15 * * *" # UTC 15:00 = Beijing 23:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate daily report
+        env:
+          MCP_URL: ${{ secrets.MCP_URL }}
+          MCP_KEY: ${{ secrets.MCP_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: node scripts/daily-report.mjs
+
+      - name: Commit report
+        run: |
+          git config user.name "nightly-report-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add reports/ 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No report changes to commit"
+          else
+            git commit -m "nightly report: $(date -u +%Y-%m-%d)"
+            git push
+          fi
