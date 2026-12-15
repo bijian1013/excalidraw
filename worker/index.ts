@@ -1,36 +1,37 @@
 /**
- * AI Builder Lesson 1 — stage 4 backend (Cloudflare Worker).
+ * AI Builder Lesson 1 + 2 backend (Cloudflare Worker).
  *
- * GET /api/sandbox  →  { phase, url?, expiresAt?, detail? }
- *
- * The whiteboard frontend polls this endpoint. Every call advances the
- * OpenLabs sandbox one step toward a ready code-server preview URL:
- *
+ * Lesson 1:
+ *   GET /api/sandbox  →  { phase, url?, expiresAt?, detail? }
+ *   The whiteboard frontend polls this endpoint. Every call advances the
+ *   OpenLabs sandbox one step toward a ready code-server preview URL:
  *   starting → installing → starting-server → ready
  *
- * The OpenLabs token lives ONLY in the Workers secret OPENLABS_TOKEN
- * (local dev: .dev.vars, which is git-ignored). It must never appear in
- * the frontend bundle or in Git.
+ * Lesson 2:
+ *   /api/mcp   →  the board MCP endpoint (Bearer MCP_KEY, 401 otherwise)
+ *   /api/board →  public read-only board data for the browser to poll
+ *   BoardStore →  Durable Object holding the semantic-layer board items
+ *
+ * The OpenLabs token and the MCP key live ONLY in Workers secrets (local
+ * dev: .dev.vars, which is git-ignored). They must never appear in the
+ * frontend bundle or in Git.
  */
 
-const OPENLABS_API = "https://openlabs.live/api/builder-sandbox/v1";
-const CS_VERSION = "4.146.0";
-const CS_DIR = `~/.local/lib/code-server-${CS_VERSION}-linux-amd64`;
-// touched only after a fully successful download+untar, so an
-// interrupted install retries cleanly on the next poll
-const CS_READY_MARKER = `~/.local/lib/.code-server-${CS_VERSION}-installed`;
-const PORT = 8080;
+export { BoardStore } from "./board-store";
 
-interface Env {
-  OPENLABS_TOKEN: string;
-  ASSETS: { fetch(request: Request): Promise<Response> };
-}
-
-const INSTALL_CMD =
-  `curl -fsSL -o /tmp/cs.tgz https://github.com/coder/code-server/releases/download/v${CS_VERSION}/code-server-${CS_VERSION}-linux-amd64.tar.gz` +
-  ` && mkdir -p ~/.local/lib && tar -xzf /tmp/cs.tgz -C ~/.local/lib && touch ${CS_READY_MARKER}`;
-
-const START_CMD = `${CS_DIR}/bin/code-server --bind-addr 0.0.0.0:${PORT} --auth none ~`;
+import { handleChat } from "./chat";
+import { handleBoardGet, handleMcp } from "./mcp";
+import {
+  CS_DIR,
+  CS_READY_MARKER,
+  INSTALL_CMD,
+  PORT,
+  START_CMD,
+  exec,
+  olFetch,
+  safeStart,
+} from "./sandbox";
+import type { Env } from "./env";
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -42,64 +43,23 @@ function json(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-/** Call the OpenLabs sandbox API with the secret token. Throws an Error carrying .status. */
-async function olFetch(env: Env, path: string, init: RequestInit = {}): Promise<any> {
-  const res = await fetch(OPENLABS_API + path, {
-    ...init,
-    headers: {
-      authorization: `Bearer ${env.OPENLABS_TOKEN}`,
-      "content-type": "application/json",
-      ...(init.headers as Record<string, string> | undefined),
-    },
-    signal: AbortSignal.timeout(25_000),
-  });
-  const text = await res.text();
-  let data: any = {};
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    /* non-JSON error body */
-  }
-  if (!res.ok) {
-    const err = new Error(
-      `openlabs ${res.status}: ${data?.error ?? ""} ${data?.message ?? text.slice(0, 200)}`,
-    ) as Error & { status: number };
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
-
-/** Run a command inside the sandbox machine. */
-function exec(
-  env: Env,
-  command: string,
-  opts: { timeout?: number; background?: boolean } = {},
-): Promise<any> {
-  return olFetch(env, "/sandbox/exec", {
-    method: "POST",
-    body: JSON.stringify({
-      command,
-      timeout: opts.timeout ?? 15,
-      background: opts.background ?? false,
-    }),
-  });
-}
-
-/** POST /sandbox — create or resume the machine; 409 (still creating) is not an error. */
-async function safeStart(env: Env): Promise<void> {
-  try {
-    await olFetch(env, "/sandbox", { method: "POST" });
-  } catch (e: any) {
-    if (e?.status !== 409) throw e;
-  }
-}
-
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
 
-    // Only /api/sandbox belongs to us; serve everything else from static assets.
+    // Lesson 2 — board MCP endpoint (authed), the on-board chat box, and
+    // the public board read API
+    if (pathname === "/api/mcp") {
+      return handleMcp(request, env);
+    }
+    if (pathname === "/api/chat") {
+      return handleChat(request, env);
+    }
+    if (pathname === "/api/board") {
+      return handleBoardGet(request, env);
+    }
+
+    // Lesson 1 — sandbox state machine; everything else is static assets.
     if (pathname !== "/api/sandbox") {
       return env.ASSETS.fetch(request);
     }

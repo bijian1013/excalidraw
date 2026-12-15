@@ -331,7 +331,7 @@ export default defineConfig(({ mode }) => {
               // the background - the files stay at the urls an older
               // stylesheet lists.
               urlPattern: new RegExp(
-                "^https:\\/\\/fonts\\.googleapis\\.com\\/css2\\?",
+                "^https://fonts\\.googleapis\\.com/css2\\?",
               ),
               handler: "StaleWhileRevalidate",
               options: {

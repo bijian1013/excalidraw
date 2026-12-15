@@ -1,9 +1,12 @@
 {
   // Cloudflare Workers 部署配置（AI Builder 作业）：
-  // 同一个 Worker 承载两件事——白板静态资源 + /api/sandbox 后端接口
+  // 同一个 Worker 承载白板静态资源 + /api/* 后端接口（Lesson 1 沙箱状态机、
+  // Lesson 2 的 MCP 入口 /api/mcp 和白板读取 /api/board）
   "name": "bijian-whiteboard",
   "main": "worker/index.ts",
-  "compatibility_date": "2026-12-01",
+  // pin slightly back: the local wrangler-dev workerd binary only supports
+  // dates up to 2026-10-19, and we use nothing newer (SQLite DOs need ≥2024-04)
+  "compatibility_date": "2026-10-01",
   "assets": {
     // `pnpm build` 的输出目录（见根目录 package.json 的 build 脚本）
     "directory": "excalidraw-app/build",
@@ -13,5 +16,13 @@
     "not_found_handling": "404-page",
     // /api/* 请求先进 Worker 脚本处理；其余路径直接发静态文件（不消耗 Worker 额度）
     "run_worker_first": ["/api/*"]
-  }
+  },
+  // Lesson 2：每块白板一个 BoardStore Durable Object，条目存它自带的
+  // SQLite（MCP 写进去的，浏览器一定能读到——作业里 Upstash 的对应物）
+  "durable_objects": {
+    "bindings": [{ "name": "BOARD_STORE", "class_name": "BoardStore" }]
+  },
+  // 一次性迁移（注意：加了它之后的版本无法再回滚到它之前）
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BoardStore"] }],
+  "observability": { "enabled": true }
 }

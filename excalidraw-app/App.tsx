@@ -23,6 +23,8 @@ import {
   isVsCodeElement,
   isVsCodeUrl,
 } from "./components/VsCodeEmbed";
+import { McpBoardSync } from "./components/McpBoardSync";
+import { ChatBox } from "./components/ChatBox";
 import {
   APP_NAME,
   EVENT,
@@ -185,10 +187,10 @@ let pwaEvent: BeforeInstallPromptEvent | null = null;
 // used the app for some time, etc.)
 window.addEventListener(
   "beforeinstallprompt",
-  (event) => {
+  (event: BeforeInstallPromptEvent) => {
     // prevent Chrome <= 67 from automatically showing the prompt
     event.preventDefault();
-    // cache for later
+    // cache for later use
     pwaEvent = event;
   },
 );
@@ -1097,6 +1099,13 @@ const ExcalidrawWrapper = () => {
         <AppFooter onChange={() => excalidrawAPI?.refresh()} />
         {excalidrawAPI && <AIComponents excalidrawAPI={excalidrawAPI} />}
 
+        {/* AI Builder (Lesson 2): keep the mcp_* board elements in sync with
+            the BoardStore (server-computed layout, human drawings untouched) */}
+        {excalidrawAPI && <McpBoardSync excalidrawAPI={excalidrawAPI} />}
+
+        {/* AI Builder (Lesson 2): the agent chat box (bottom-right) */}
+        <ChatBox />
+
         <TTDDialogTrigger />
         {isCollaborating && isOffline && (
           <div className="alertalert--warning">
@@ -1246,9 +1255,9 @@ const ExcalidrawWrapper = () => {
             },
             {
               label: t("labels.discordChat"),
-              icon: DiscordIcon,
               category: DEFAULT_CATEGORIES.links,
               predicate: true,
+              icon: DiscordIcon,
               keywords: [
                 "chat",
                 "talk",

@@ -39,3 +39,6 @@ vscode-debug.mjs
 vscode-local-test-*.png
 vscode-debug.png
 dist-check
+
+# AI Builder L2: local wrangler dev state (SQLite DO data)
+.wrangler/

@@ -21,7 +21,7 @@ Excalidraw is a **monorepo** with a clear separation between the core library an
 ```bash
 pnpm test:typecheck  # TypeScript type checking
 pnpm test:update     # Run all tests (with snapshot updates)
-pnpm fix             # Auto-fix formatting and linting
+pnpm fix             # Auto-fix formatting and linting issues
 ```
 
 ## Architecture Notes
@@ -39,7 +39,7 @@ pnpm fix             # Auto-fix formatting and linting
 Rules recorded during the AI Builder Lesson 1 project so the agent does not repeat mistakes. Violating any of these breaks the assignment's security or acceptance requirements.
 
 1. **Secrets:** `OPENLABS_TOKEN` (`plk_…`) lives only in the Cloudflare Workers secret and local `.dev.vars`. Never in frontend code, never in Git, never in the browser bundle. Same for GitHub PATs. Before every push, scan the diff for `plk_` / `github_pat_` strings.
-2. **Local-only files (git-ignored, never commit):** `.dev.vars`, `.npmrc` (machine-specific registry override), `worker-bundle.mjs`, `worker-harness.mjs`, `worker-local-server.mjs`, `vscode-button-test.mjs`, `vscode-debug.mjs`, `vscode-local-test-*.png`, `dist-check/`.
+2. **Local-only files (git-ignored, never commit):** `.dev.vars`, `.npmrc` (machine-specific registry override), `worker-bundle.mjs`, `worker-harness.mjs`, `dist-check/`.
 3. **Sandbox machine quota:** one machine per student, 3 h/day (resets 08:00 Beijing), auto-stops after 30 min idle. Long-running commands (code-server install/start) must run with `background: true`; foreground execs wait max 120 s.
 4. **Preview links expire (~1 h):** never persist the preview URL on the board. Store only "this is a VS Code element" in scene data and request a fresh link on open (restart the machine first if it stopped).
 5. **Board persistence:** the app saves scene elements to localStorage key `excalidraw` (debounced, flushed on unload). A VS Code element must be regular scene data to survive refresh — do not build a separate storage.
@@ -47,3 +47,16 @@ Rules recorded during the AI Builder Lesson 1 project so the agent does not repe
 7. **Windows dev quirk:** `wrangler dev` crashes under Git Bash (`ERR_IPC_CHANNEL_CLOSED`). Test worker logic locally by bundling with esbuild and running `worker-harness.mjs` in Node instead.
 8. **Install registry quirk:** corporate npm mirror may 404 on `@excalidraw/*` packages; the local `.npmrc` (git-ignored) points pnpm at npmmirror for this machine only — do not commit it.
 9. **Quota discipline:** the sandbox machine bills wall-clock time while `started` — even idle — and every API call (status/exec/preview) resets the 30-min auto-stop timer, so an agent that keeps polling keeps the meter running. After each testing session, run `python openlabs_sandbox.py stop` (script in `~/ai-builder`) immediately. Quota resets 08:00 Beijing.
+
+## AI Builder Lesson 2 Rules (board MCP)
+
+10. **MCP key:** `MCP_KEY` lives in the Workers secret, local `.dev.vars`, `~/ai-builder/mcp-key.txt` (local memo) and the local Claude Code user config (`~/.claude.json`). Never in frontend code, never in Git, never in chat where avoidable. Scan diffs for the key value before pushing (it starts with `Z4XDf`).
+11. **SDK transport:** on Workers use `WebStandardStreamableHTTPServerTransport` from `@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js` (NOT `streamableHttp.js` — that one is Express-only and fails with `headersSent` of undefined). Stateless mode: fresh server+transport per request, `sessionIdGenerator: undefined`, `enableJsonResponse: true`. MCP clients must send `accept: application/json, text/event-stream`.
+12. **Windows curl + Chinese:** passing non-ASCII JSON inline via `-d '…'` through Git Bash to Windows curl.exe corrupts it to GBK mojibake. Send UTF-8 request bodies with `--data-binary @file.json` (Write the file first). Server-side JSON/UTF-8 handling is correct; only the test tooling needs this workaround.
+13. **compatibility_date** is pinned to `2026-10-01` because the locally installed wrangler's workerd binary only supports dates up to 2026-10-19; raising it breaks local `wrangler dev` (we use nothing newer than SQLite Durable Objects, which need ≥ 2024-04-03).
+14. **Durable Object migration is one-way:** after deploying a version with `new_sqlite_classes`, you cannot roll back past it. Fix forward (edit + redeploy) instead of relying on rollback.
+15. **Board element ownership:** the frontend only replaces elements whose id starts with `mcp_` (plus label texts bound to those containers — random ids, cleaned by the containerId check). Human-drawn elements are never touched. `convertToExcalidrawElements` must be called with `regenerateIds: false` to keep stable ids. This fork's imperative API has **no `scrollToContent`** — use `setViewport({ target, fit, animation, offsets })`.
+16. **Deployment for Lesson 2:** direct `npx wrangler deploy` (OAuth login on this machine) — the GitHub MCP push path stays for milestone syncs only. Worker secrets: `MCP_KEY`, `OPENLABS_TOKEN`. The Durable Object's SQLite state persists across deploys.
+17. **A Worker cannot fetch its own forwarded public URL** (workers.dev self-fetch returns 404 non-JSON; the openlabs.live forwarder rewrites the host). When server-side code needs our own /api/mcp, dispatch in-process: `new McpClient("https://board.internal/api/mcp", env.MCP_KEY, (req) => handleMcp(req, env))` — same door (auth, tools, hooks), no network detour. Real HTTP (default dispatcher) is only for external callers (GitHub Actions routine).
+18. **Chat box (Item 1) security:** /api/chat fails closed — unset CHAT_PASSWORD or DEEPSEEK_API_KEY → 503, wrong `x-chat-password` → 401, browser may only send user/assistant text (≤24 msgs, ≤4000 chars each), system prompt + tool messages are server-built. Tool loop capped at 12 steps. Model key and password live only in Workers secrets. After Day 5 this endpoint can reach code_run — keep the password non-trivial.
+
