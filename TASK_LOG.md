@@ -108,3 +108,38 @@ Lesson 1 的记录见 GitHub 上的旧 TASK_LOG.md（本地副本将在同步时
 
 - GitHub 同步（通道问题，任务 #11）
 - 第 3、4 条视觉验收：可直连机器 + 录屏（与 L1 同方案）
+
+---
+
+## 阶段 4（Day 8–9，12-15）：hooks + 夜间 routine ✅（验收第 6 条通过）
+
+### 出题（先审后做，学员批准）
+
+> 目标：A. 服务端 hooks——code_run 前查容器 CPU（cgroup v2，非宿主机）忙则拒绝并说明原因；每次调用记账；machine_status / runs_recent 工具。B. GitHub Actions 每晚 23:00（北京）+ 手动触发 → 作为 MCP 客户端调 runs_recent → 数字代码算、DeepSeek 只写文字 → 提交 reports/YYYY-MM-DD.md。
+> 验收：CPU 忙拒绝、每调用有记录、一次成功 Actions 运行 + 一份提交的日报。
+
+### Agent 做了什么
+
+- **新文件**：`worker/hooks.ts`（makeHooked 包装全部 11 个工具：before-hook CPU 门禁、after-hook 日志）、`worker/run-store.ts`（RunStore Durable Object，migration v2）、`scripts/daily-report.mjs`（数字代码算、DeepSeek 只写 prose、北京日窗口）、`.github/workflows/daily-report.yml`（cron 0 15 * * * UTC + workflow_dispatch + contents:write）
+- **改动**：mcp.ts / code-tools.ts（handlers 全部套 hooks、客户端识别：x-mcp-client 头 / user-agent 嗅探，chat 标记 "chat"、夜间 routine 标记 "nightly"）、chat.ts、env.ts、index.ts、wrangler.jsonc（RUN_STORE + migration v2）
+- 学员亲手做的部分：网页创建 workflow 文件、设置 3 个仓库 Secrets（MCP_URL / MCP_KEY / DEEPSEEK_API_KEY）、手动触发
+
+### 学员怎么验证的（全链路）
+
+1. 调用日志：runs_recent 正确记录 board_read / machine_status（工具、客户端、耗时）✓
+2. **CPU 门禁（作业原文测法）**：空闲 0.5% → code_run 正常 → 两个 `yes` 死循环 → CPU 100.8% → code_run **被拒**（原因：容器 CPU 忙碌）→ 杀掉 yes → 0.5% → code_run 恢复正常（exit 0）✓
+3. 长命令不死等：yes 循环返回 finished:false + runId ✓
+4. **Actions 端到端**：run 49538118799 = success，`reports/2026-12-15.md` 自动提交（13 次调用、1 次门禁拒绝；DeepSeek 正确解读为"保护性拒绝"并分析了时间线）✓
+
+### 踩坑与解决（当日新增）
+
+| # | 问题 | 解决 |
+|---|---|---|
+| 9 | API 推 workflow 文件 403 | GitHub 要求 PAT 有 Workflows 权限才能推 .github/workflows/*；其余 25 个代码文件走 API 推送（62d4b0f0c2），workflow 文件由学员用网页账号创建 |
+| 10 | tmux 会话里 yes 循环让 run 脚本挂起 | 后台进程继承了 stderr 管道，tee 不结束→.exit 不出现→按设计返回 finished:false + runId（符合作业"超时不死等"要求） |
+
+### 待办
+
+- 第 3、4 条视觉验收：可直连机器 + 录屏（与 L1 同方案，指南在 `D:\AI Study\第二次课\第3-4条视觉验收指南.md`）
+- Day 10–11：手机排版（五策略五会话并行）
+- Day 12：字体双 agent；Day 13：插件市场 + 同学安装
