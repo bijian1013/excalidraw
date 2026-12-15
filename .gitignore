@@ -42,3 +42,7 @@ dist-check
 
 # AI Builder L2: local wrangler dev state (SQLite DO data)
 .wrangler/
+
+# AI Builder L2: phone-lab local experiment cache (regenerable)
+phone-lab/.preview/
+phone-lab/plan-cache.json
