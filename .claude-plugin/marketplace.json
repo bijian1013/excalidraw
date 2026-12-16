@@ -8,7 +8,7 @@
       "name": "board-mcp",
       "source": "./plugins/board-mcp",
       "description": "AI Builder Lesson 2 whiteboard MCP server (remote, Bearer key auth). Install, fill in URL and key, then call board_read.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "userConfig": {
         "MCP_URL": {
           "type": "string",

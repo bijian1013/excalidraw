@@ -1,6 +1,6 @@
 {
   "name": "board-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "AI Builder Lesson 2 whiteboard MCP server (remote, Bearer key auth). Tools: board_read, board_write and friends, runs_recent.",
   "userConfig": {
     "MCP_URL": {
