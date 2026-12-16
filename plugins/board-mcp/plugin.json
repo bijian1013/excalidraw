@@ -1,0 +1,19 @@
+{
+  "name": "board-mcp",
+  "version": "1.0.0",
+  "description": "AI Builder Lesson 2 whiteboard MCP server (remote, Bearer key auth). Tools: board_read, board_write and friends, runs_recent.",
+  "userConfig": {
+    "MCP_URL": {
+      "type": "string",
+      "title": "MCP server URL",
+      "description": "MCP endpoint URL, e.g. https://bijian.builder.openlabs.live/api/mcp",
+      "required": true
+    },
+    "MCP_KEY": {
+      "type": "string",
+      "title": "MCP bearer key",
+      "description": "Bearer key for the MCP server (ask bijian1013 for it)",
+      "required": true
+    }
+  }
+}

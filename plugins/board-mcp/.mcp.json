@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bijian-board": {
+      "type": "http",
+      "url": "${MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${MCP_KEY}"
+      }
+    }
+  }
+}
