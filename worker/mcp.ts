@@ -21,6 +21,7 @@ import { z } from "zod";
 import { layoutBoard, type BoardItem, type LayoutMode } from "./layout";
 import { registerCodeTools } from "./code-tools";
 import { makeHooked } from "./hooks";
+import { registerFontTools } from "./font-tools";
 import { timingSafeEqualStr } from "./auth";
 import type { Env } from "./env";
 
@@ -110,6 +111,13 @@ const itemSchema = z.object({
       from: z.string().optional().describe("arrow: id of the source item"),
       to: z.string().optional().describe("arrow: id of the target item"),
       label: z.string().max(80).optional().describe("arrow: short label on the arrow"),
+      fontFamily: z
+        .string()
+        .max(80)
+        .optional()
+        .describe(
+          "text: provider-qualified custom font family, e.g. \"live.openlabs:mcpfont\" — the agent-built font published through font_publish",
+        ),
     })
     .optional(),
 });
@@ -282,6 +290,9 @@ function registerTools(server: McpServer, env: Env, client: string): void {
   // Lesson 2 Items 3–4: write / open / run code in the cloud VS Code
   // (+ machine_status and runs_recent from Item 6)
   registerCodeTools(server, env, client);
+
+  // Lesson 2 Item 7: publish / list the agent-built font versions
+  registerFontTools(server, env, client);
 }
 
 // ---------------------------------------------------------------------------

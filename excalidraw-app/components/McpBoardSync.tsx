@@ -18,10 +18,25 @@ import { useCallback, useEffect, useRef } from "react";
 import { convertToExcalidrawElements } from "@excalidraw/element";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/element";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
+import { Fonts } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 const MCP_PREFIX = "mcp_";
 const POLL_MS = 1000;
+
+/** Item 7 — the agent-built font: store id and the (never-changing) family.
+ * The family is provider-qualified (reverse-DNS provider + family name), as
+ * required by the Excalidraw font registry. */
+const MCP_FONT_ID = "mcpfont";
+const MCP_FONT_FAMILY = "live.openlabs:mcpfont";
+const FONT_POLL_MS = 4000;
+
+interface FontMetricsInfo {
+  unitsPerEm: number;
+  ascender: number;
+  descender: number;
+  lineHeight: number;
+}
 
 type ItemType =
   | "heading"
@@ -41,6 +56,7 @@ interface BoardItem {
     from?: string;
     to?: string;
     label?: string;
+    fontFamily?: string;
   } | null;
   x: number | null;
   y: number | null;
@@ -97,6 +113,9 @@ function itemsToSkeletons(items: BoardItem[]): ExcalidrawElementSkeleton[] {
           text,
           fontSize,
           textAlign: "left",
+          // agent-built font (Item 7): provider-qualified custom family,
+          // registered/updated by the font poll below
+          ...(it.props?.fontFamily ? { fontFamily: it.props.fontFamily } : {}),
         });
         break;
       case "code":
@@ -290,6 +309,95 @@ export const McpBoardSync = ({
       window.clearInterval(timer);
     };
   }, [excalidrawAPI, render]);
+
+  // Item 7 — the agent-built font. Poll the current version; a NEW version
+  // keeps the same family (the font "keeps its number"), so we swap the
+  // FontFace under that family and force a re-render: text already on the
+  // board switches to the new glyphs with no board write involved.
+  useEffect(() => {
+    let stopped = false;
+    let appliedVersion = 0;
+    const family = MCP_FONT_FAMILY;
+
+    const apply = async (version: number, url: string, metrics: FontMetricsInfo) => {
+      // the registry treats non-http URIs as package-asset paths (resolved
+      // against a CDN base), so always hand it an ABSOLUTE url
+      const abs = new URL(url, window.location.origin).href;
+      const registered = Fonts.registered.get(family) as
+        | { fontFaces?: Array<{ fontFace?: FontFace; cssFamily?: string }> }
+        | undefined;
+      const face = registered?.fontFaces?.[0];
+      if (!face) {
+        // first version: register the custom family (installs the FontFace
+        // and announces the change, so late-arriving text re-measures)
+        Fonts.registerCustomFont(
+          family,
+          {
+            metrics: {
+              unitsPerEm: metrics.unitsPerEm,
+              ascender: metrics.ascender,
+              descender: metrics.descender,
+              lineHeight: metrics.lineHeight,
+            },
+          },
+          { uri: abs },
+        );
+      } else if (face.cssFamily && face.fontFace) {
+        // new version, same number: drop the old face, load the new bytes
+        // under the SAME css family, then re-render the board with the
+        // new metrics
+        try {
+          document.fonts?.delete(face.fontFace);
+        } catch {
+          /* not loaded yet — nothing to delete */
+        }
+        const next = new FontFace(face.cssFamily, `url(${abs})`);
+        await next.load();
+        document.fonts?.add(next);
+      }
+      appliedVersion = version;
+      forceRef.current = true; // board poll re-renders with the new glyphs
+    };
+
+    const pollFont = async () => {
+      try {
+        const res = await fetch(`/api/font/${MCP_FONT_ID}/info`, {
+          cache: "no-store",
+        });
+        if (!res.ok || stopped) return;
+        const data = (await res.json()) as {
+          current?: {
+            version: number;
+            url: string;
+            metrics?: FontMetricsInfo;
+          };
+        };
+        const cur = data.current;
+        if (cur && cur.version > appliedVersion) {
+          await apply(
+            cur.version,
+            cur.url,
+            cur.metrics ?? {
+              unitsPerEm: 1000,
+              ascender: 800,
+              descender: -200,
+              lineHeight: 1.25,
+            },
+          );
+        }
+      } catch {
+        // transient network error — retry on the next tick
+      }
+    };
+
+    const fontTimer = window.setInterval(pollFont, FONT_POLL_MS);
+    void pollFont();
+
+    return () => {
+      stopped = true;
+      window.clearInterval(fontTimer);
+    };
+  }, [excalidrawAPI]);
 
   return null;
 };

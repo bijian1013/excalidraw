@@ -188,3 +188,46 @@ S3 首轮 result 自认"无实质借用"（不满足作业要求）→ 追加一
 
 - 第 3、4 条视觉验收：可直连机器 + 录屏
 - Day 12：字体双 agent；Day 13：插件市场 + 同学安装
+
+## 阶段 6（Day 12，12-16）：两个 agent 合作一款字体 ✅（验收第 7 条通过）
+
+### 出题（先审后做，学员批准）
+
+> 目标：代码 agent 用本地 fontTools 原创一款字（≥A-Z a-z 0-9），每步记录在本地 progress.jsonl；第二个 agent（Claude Code 发布 agent）读该文件、把每个完成的版本经 MCP font_publish 上线、追加一行、并在 inbox.md 给字体 agent 留言，字体 agent 下一轮先 ack；重跑发布 agent 不重复发布/公告；新版本沿用字体编号（id 不变、版本号递增），板上已有文字自动切换。Done-when：两个版本在线、留言均被 ack。不用沙箱（作业要求"在你自己的电脑上"做字，顺带省每日 3h 配额）。
+
+### 基建（先搭，全部服务端验证）
+
+- **FontStore Durable Object**（worker/font-store.ts，SQLite fonts 表，v3 migration）：POST /publish（sha256 幂等：同 sha 返回 already:true 不重发；同 id 版本号自动递增——"字体编号不变"的落点）、GET /list、/info、/v#.ttf、/current.ttf（版本化 URL immutable 缓存）。
+- **MCP 工具**（worker/font-tools.ts）：font_publish（dataB64/note/metrics 四字段校验）、font_list，都走 makeHooked 进 runs_recent 调用日志。
+- **公开端点**：/api/font/list、/api/font/:id/info、/api/font/:id/v#.ttf。
+- **前端换装**（McpBoardSync.tsx）：4s 轮询 /api/font/mcpfont/info；首个版本 Fonts.registerCustomFont("live.openlabs:mcpfont", metrics, uri)；新版本删旧 FontFace → 同 cssFamily 装新 → forceRef 触发 1s 板轮询重渲染——**板上文字零改动自动变形**（板版本全程 17 未动）。
+- 冒烟 10/10：发布/幂等/版本递增/list/info/二进制逐字节/缓存头/hooks 记录/401。
+
+### 两个 agent 的四轮协作（progress.jsonl 追加式契约，现 17 行）
+
+| 轮 | 执行者 | 动作 | 记录 |
+|---|---|---|---|
+| 1 | 字体 agent | v1：62 字形参数化基元（胶囊+多边形碗），自检+ASCII 预览 | 行 2–9（step=version） |
+| 2 | 发布 agent | font_publish 上线 v1（版本 1）+ 板书 6 条演示文字 + inbox 留言"请 ack 后做 v2" + 幂等复跑 no-op | 行 10 + inbox 第 1 条 |
+| 3 | 字体 agent | **ack 留言**（行 11）→ v2：新增 ring/arc_stroke 真圆弧基元，碗/环/曲笔全部弧化（O/o/0/8 真环、S/s 对称双弧、b/d/p/q 平头半环碗、J/j 钩弧化），并修掉 v1 端帽内凹 bug；check+preview 自检 | 行 12–16（metrics 四字段齐全） |
+| 4 | 发布 agent | 发布 v2（**同 id=mcpfont，版本号 2，family 不变**）+ inbox 第 2 条留言 + 幂等复跑 ×2 no-op；不改板（演示文字已在，正好验证自动切换） | 行 17 + inbox 第 2 条 |
+
+验收点核销：v1 sha a25e8a4e… 7,004B / v2 sha b0a4b9bd… 12,660B 都在线（/api/font/list 两版本并存，current=2）；v1 留言已被 ack（行 11）；发布脚本连跑 3 遍全部 ALREADY_PUBLISHED_AND_RECORDED 退出 0、不发布不留言不追加；换版零板书——6 条演示文字自动切到 v2 圆弧字形（Playwright 双截图对比 v1/v2，cssFamily xf-mcpfont-dce24180 两版相同）。
+
+### 交付物
+
+fontlab/（progress.jsonl 17 行原样、inbox.md 2 条留言、lib.py/glyphs_upper/lower/digits/build/check/preview、fonts/mcpfont-v1.ttf、v2.ttf、publisher.mjs 发布脚本）；worker/font-store.ts + font-tools.ts；前端字体注册/换装；ExcalidrawFontFace.ts format 补丁。部署：731a228d → dddd366c（绝对 URL）→ f386b12f（format 补丁）。
+
+### 踩坑与解决（当日新增）
+
+| # | 问题 | 解决 |
+|---|---|---|
+| 13 | 字体 agent 首轮想一个巨型文件写完所有字形，超出单轮 32k 输出 token 上限直接失败 | 约束改"单文件 ≤150 行 + 参数化基元"，分 lib/glyphs_*/build/check 六个小文件，顺利两版 |
+| 14 | 自定义字体注册成功但 face status=error，浏览器拒收 | 两层：getFormat() 生成 format('ttf')（非法 CSS 关键词，必须 truetype/opentype/woff/woff2）；非 http uri 被当包资产解析去 esm.sh CDN——注册时必须传**绝对 URL** |
+| 15 | 发布 agent 首次 font_publish 被拒 | 服务器 metrics 校验要求四字段，v1 版本条目只写了 3 个 → 从契约条目补 lineHeight=1.25；v2 条目已写全 |
+| 16 | curl + python 管道在 Git Bash 下中文 JSON 打成乱码，疑似服务器数据损坏 | 只是管道 GBK 解码问题：落盘后按 utf-8 读即正常（/list 里的中文 note 完好） |
+
+### 待办
+
+- 第 3、4 条视觉验收：可直连机器 + 录屏
+- Day 13：插件市场 + 同学安装 + Codex/Kimi 连接

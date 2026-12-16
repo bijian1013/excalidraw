@@ -275,7 +275,17 @@ export class ExcalidrawFontFace {
         return "";
       }
 
-      return `format('${parts.pop()}')`;
+      // CSS font format keywords, not file extensions: a bare `format('ttf')`
+      // makes the browser reject the whole source (Lesson 2: the MCP font is
+      // served as /api/font/.../v1.ttf and hit exactly this)
+      const FORMAT_BY_EXT: Record<string, string> = {
+        ttf: "truetype",
+        otf: "opentype",
+        woff: "woff",
+        woff2: "woff2",
+      };
+      const ext = parts.pop()!;
+      return `format('${FORMAT_BY_EXT[ext] ?? ext}')`;
     } catch (error) {
       return "";
     }

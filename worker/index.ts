@@ -19,9 +19,11 @@
 
 export { BoardStore } from "./board-store";
 export { RunStore } from "./run-store";
+export { FontStore } from "./font-store";
 
 import { handleChat } from "./chat";
 import { handleBoardGet, handleMcp } from "./mcp";
+import { fontStub } from "./font-store";
 import {
   CS_DIR,
   CS_READY_MARKER,
@@ -58,6 +60,33 @@ export default {
     }
     if (pathname === "/api/board") {
       return handleBoardGet(request, env);
+    }
+
+    // Lesson 2 Item 7 — agent-built font versions (public like /api/board:
+    // the bytes are not secret, the board must render them for everyone)
+    if (pathname === "/api/font/list" && request.method === "GET") {
+      return fontStub(env).fetch("https://font-store/list", request);
+    }
+    const fontRoute = pathname.match(
+      /^\/api\/font\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})(?:\/(info|v(\d+)\.ttf|current\.ttf))?$/,
+    );
+    if (fontRoute) {
+      const [, id, tail] = fontRoute;
+      if (!tail) return json({ error: "not found" }, 404);
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return json({ error: "method not allowed" }, 405);
+      }
+      if (tail === "info") {
+        return fontStub(env).fetch(`https://font-store/info?id=${id}`, request);
+      }
+      if (tail === "current.ttf") {
+        return fontStub(env).fetch(`https://font-store/font?id=${id}`, request);
+      }
+      const ver = fontRoute[3];
+      return fontStub(env).fetch(
+        `https://font-store/font?id=${id}&ver=${ver}`,
+        request,
+      );
     }
 
     // Lesson 1 — sandbox state machine; everything else is static assets.

@@ -46,3 +46,8 @@ dist-check
 # AI Builder L2: phone-lab local experiment cache (regenerable)
 phone-lab/.preview/
 phone-lab/plan-cache.json
+board-shot.mjs
+
+# AI Builder L2: fontlab local-only files (regenerable / debug)
+fontlab/__pycache__/
+font-face-probe.mjs

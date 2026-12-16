@@ -17,4 +17,6 @@ export interface Env {
   BOARD_STORE: DurableObjectNamespace;
   /** the MCP call log (Item 6 after-hook) — single "global" object */
   RUN_STORE: DurableObjectNamespace;
+  /** the agent-built font versions (Item 7) — single "global" object */
+  FONT_STORE: DurableObjectNamespace;
 }

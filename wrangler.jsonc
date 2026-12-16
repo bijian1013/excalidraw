@@ -20,16 +20,19 @@
   // Lesson 2：每块白板一个 BoardStore Durable Object，条目存它自带的
   // SQLite（MCP 写进去的，浏览器一定能读到——作业里 Upstash 的对应物）
   // Item 6 加 RunStore：MCP 调用日志（after-hook 记录，runs_recent 读取）
+  // Item 7 加 FontStore：agent 协作字体的各版本字节
   "durable_objects": {
     "bindings": [
       { "name": "BOARD_STORE", "class_name": "BoardStore" },
-      { "name": "RUN_STORE", "class_name": "RunStore" }
+      { "name": "RUN_STORE", "class_name": "RunStore" },
+      { "name": "FONT_STORE", "class_name": "FontStore" }
     ]
   },
   // 一次性迁移（注意：加了之后无法回滚到之前的版本）
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["BoardStore"] },
-    { "tag": "v2", "new_sqlite_classes": ["RunStore"] }
+    { "tag": "v2", "new_sqlite_classes": ["RunStore"] },
+    { "tag": "v3", "new_sqlite_classes": ["FontStore"] }
   ],
   "observability": { "enabled": true }
 }
