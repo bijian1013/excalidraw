@@ -35,23 +35,50 @@ claude plugin install board-mcp@bijian-marketplace --config MCP_URL=https://biji
 /plugin marketplace add C:\path\to\excalidraw
 ```
 
-## Codex 连接（同一台或另一台机器）
+## Codex 连接（同学的完整配置，照抄即可）
 
-Codex 的鉴权走环境变量（key 不落盘）：
+Codex 不装插件（那是 Claude Code 的机制），它连同一个 MCP 的方式是写配置文件。
+Windows 上三步：
 
+**第 1 步：建文件 `C:\Users\<你的用户名>\.codex\config.toml`**（.codex 文件夹没有就新建），
+内容原样照抄（注意：`model` 和 `model_provider` 两行必须在文件**最顶上**，放在
+`[中括号]` 段落后面会失效——TOML 语法规则）：
+
+```toml
+model = "deepseek-chat"
+model_provider = "deepseek"
+
+[mcp_servers.bijian-board]
+url = "https://bijian.builder.openlabs.live/api/mcp"
+bearer_token_env_var = "MCP_KEY"
+startup_timeout_sec = 90
+startup_readiness = "connection"
+
+[model_providers.deepseek]
+name = "DeepSeek"
+base_url = "https://api.deepseek.com/v1"
+wire_api = "responses"
+env_key = "DEEPSEEK_API_KEY"
 ```
-codex mcp add bijian-board --url https://bijian.builder.openlabs.live/api/mcp --bearer-token-env-var MCP_KEY
+
+说明：Codex 需要一个“大脑”模型，默认是 OpenAI（国内连不上），上面把它换成了
+DeepSeek（密钥从环境变量 `DEEPSEEK_API_KEY` 读，问 bijian1013 要，或自己上
+platform.deepseek.com 注册，新用户有免费额度）。
+
+**第 2 步：设两个环境变量**（PowerShell 里跑一次就记住了，跑完**重开一个终端**生效）：
+
+```powershell
+setx MCP_KEY "bijian1013 微信发你的key"
+setx DEEPSEEK_API_KEY "DeepSeek的key"
 ```
 
-运行时带上环境变量（Windows PowerShell 用 `$env:MCP_KEY="..."`）：
+**第 3 步：测试**（新开的终端里）：
 
-```
-MCP_KEY=<你的key> codex exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox \
-  "Use the bijian-board MCP board_read tool to read board main"
+```powershell
+codex exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox "Use the bijian-board MCP server's board_read tool to read the board called main. Reply with the item count and the first heading's text."
 ```
 
-注：Codex 对远程 MCP 有启动竞态，`~/.codex/config.toml` 里给该 server 配
-`startup_timeout_sec = 90` 和 `startup_readiness = "connection"` 更稳。
+看到回答里有“18”和“Agent 的三个核心部件”就成功了（此时白板上有 18 条内容）。
 
 ## Kimi Code 连接
 
