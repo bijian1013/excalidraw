@@ -231,3 +231,49 @@ fontlab/（progress.jsonl 17 行原样、inbox.md 2 条留言、lib.py/glyphs_up
 
 - 第 3、4 条视觉验收：可直连机器 + 录屏
 - Day 13：插件市场 + 同学安装 + Codex/Kimi 连接
+
+## 阶段 7（Day 13，12-17）：插件市场 + 三客户端连接 ✅（验收第 2 条，本机部分全通过）
+
+### 出题（先审后做，学员批准）
+
+> 作业要求：同学用**两条命令**从仓库的插件市场把 MCP 装进 Claude Code，填 URL 和 key，调 board_read；同一 MCP 还要从 Codex 和 Kimi 连。达成口径：Three clients connected。
+
+### 插件市场（仓库即市场，无新部署）
+
+- `.claude-plugin/marketplace.json`（bijian-marketplace → plugins/board-mcp v1.0.1）
+- `plugins/board-mcp/plugin.json`：userConfig 声明 MCP_URL + MCP_KEY（**必须声明在 marketplace 的 plugin 条目里**，只在 plugin.json 声明则 --config 不生效）
+- `plugins/board-mcp/.mcp.json`：远程 http MCP，**`${user_config.VAR}`** 替换语法（url 和 headers 值都支持；`${VAR}` 是环境变量语义，`{{config.VAR}}` 是文档 agent 的幻觉——最终靠 grep claude.exe 二进制找到 yUt() 的正则 `\$\{user_config\.([^}]+)\}` 才定位）
+- README：两条命令 + Codex/Kimi 接法 + GFW 备选
+
+同学两条命令（已从 GitHub 全流程自测通过：marketplace add 走 git clone，不依赖被墙的 raw.githubusercontent）：
+
+```
+/plugin marketplace add bijian1013/excalidraw
+/plugin install board-mcp@bijian-marketplace   # 安装时提示填 MCP_URL/MCP_KEY
+```
+
+### 三客户端验证（服务端调用日志为证，runs_recent）
+
+| 客户端 | 接法 | 结果 |
+|---|---|---|
+| Claude Code | 插件（同学同款流程，本机从 GitHub 装） | `claude-code \| board_read \| ok` — 18 条、首标题「Agent 的三个核心部件」 |
+| Codex 0.177.4 | `codex mcp add --url --bearer-token-env-var MCP_KEY`；模型走 DeepSeek（`wire_api="responses"`，api.deepseek.com/v1 有 /responses 端点） | `codex \| board_read \| ok`（startup_readiness="connection" 消除启动竞态） |
+| Kimi Code 0.34.0 | `~/.kimi-code/mcp.json`（headers 带 Authorization + x-mcp-client: kimi）；模型走 DeepSeek（`kimi provider catalog add deepseek`，models.dev 目录导入，不用 Moonshot 账号） | `kimi \| board_read \| ok` |
+
+三个客户端的 board_read 都在 runs_recent 里带各自标签（claude-code / codex / kimi）——"Three clients connected" 的服务端硬证据。密钥都在本机（settings.json / ~/.codex 环境变量 / ~/.kimi-code），仓库零密钥。
+
+### 踩坑与解决（当日新增）
+
+| # | 问题 | 解决 |
+|---|---|---|
+| 17 | 插件装上了但 `${MCP_URL}` 报 Missing environment variables，会话不加载 server | 替换语法是 `${user_config.MCP_URL}`；且 userConfig 必须写进 marketplace.json 的 plugin 条目，--config 才落 settings.json |
+| 18 | 文档检索 agent 给的 owner 字符串 / password 字段 / {{config.VAR}} 语法全错 | CLI 自带 schema 校验（plugin validate / install 报错很准）；语法存疑时直接 grep claude.exe 二进制找正则 |
+| 19 | Codex 0.177 删除 `wire_api="chat"`，DeepSeek 上不了 | 实测 api.deepseek.com 支持 /v1/responses（OpenAI Responses 协议），`wire_api="responses"` 直连 |
+| 20 | Codex 远程 MCP 启动竞态（首回合 "startup still pending"，模型绕开桥接自己发 JSON-RPC） | `startup_timeout_sec=90` + `startup_readiness="connection"`（枚举值 connection/catalog，试 block 报错才知道）；exec 模式还要 `--dangerously-bypass-approvals-and-sandbox`，否则 MCP 工具调用被审批拦 |
+| 21 | Kimi 的 MCP user-agent 是裸 "node"，调用日志只能记 external | mcp.json 的 headers 加 `x-mcp-client: kimi`（服务端本来就优先读这个头） |
+
+### 待办
+
+- **同学侧**（用户执行）：微信发 MCP_KEY → 同学跑两条命令 → 调 board_read → 录屏；本机要录安装视频的话先 `claude plugin uninstall board-mcp@bijian-marketplace && claude plugin marketplace remove bijian-marketplace` 再重装
+- 第 3、4 条视觉验收：可直连机器 + 录屏
+- Day 14：全部复查 + 提交

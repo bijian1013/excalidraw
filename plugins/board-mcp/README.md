@@ -37,11 +37,21 @@ claude plugin install board-mcp@bijian-marketplace --config MCP_URL=https://biji
 
 ## Codex 连接（同一台或另一台机器）
 
+Codex 的鉴权走环境变量（key 不落盘）：
+
 ```
-codex mcp add bijian-board --url https://bijian.builder.openlabs.live/api/mcp --header "Authorization: Bearer <你的key>"
+codex mcp add bijian-board --url https://bijian.builder.openlabs.live/api/mcp --bearer-token-env-var MCP_KEY
 ```
 
-然后在 codex 里说：“read the board called main with the bijian-board MCP tool”。
+运行时带上环境变量（Windows PowerShell 用 `$env:MCP_KEY="..."`）：
+
+```
+MCP_KEY=<你的key> codex exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox \
+  "Use the bijian-board MCP board_read tool to read board main"
+```
+
+注：Codex 对远程 MCP 有启动竞态，`~/.codex/config.toml` 里给该 server 配
+`startup_timeout_sec = 90` 和 `startup_readiness = "connection"` 更稳。
 
 ## Kimi Code 连接
 
@@ -53,13 +63,15 @@ codex mcp add bijian-board --url https://bijian.builder.openlabs.live/api/mcp --
     "bijian-board": {
       "url": "https://bijian.builder.openlabs.live/api/mcp",
       "headers": {
-        "Authorization": "Bearer <你的key>"
+        "Authorization": "Bearer <你的key>",
+        "x-mcp-client": "kimi"
       }
     }
   }
 }
 ```
 
+`x-mcp-client: kimi` 让服务端调用日志把这次调用记成 kimi（否则 UA 只是 node）。
 然后在 Kimi Code 里说：“用 bijian-board 的 board_read 读一下 main 板”。
 
 ## 安全说明
