@@ -277,3 +277,42 @@ fontlab/（progress.jsonl 17 行原样、inbox.md 2 条留言、lib.py/glyphs_up
 - **同学侧**（用户执行）：微信发 MCP_KEY → 同学跑两条命令 → 调 board_read → 录屏；本机要录安装视频的话先 `claude plugin uninstall board-mcp@bijian-marketplace && claude plugin marketplace remove bijian-marketplace` 再重装
 - 第 3、4 条视觉验收：可直连机器 + 录屏
 - Day 14：全部复查 + 提交
+
+## 阶段 8（Day 14，12-18）：七条全量复查 + 收尾 ✅（机器侧全部通过）
+
+### 出题（先审后做，学员批准）
+
+> Day 14：把 7 条验收每条重新测一遍（机器能测的部分），出验收对照表；写 TASK_LOG 阶段 8；规则沉淀进 CLAUDE.md；最后 commit + 密钥扫描 + api-push。
+
+### 验收对照表（机器侧复查于 2026-12-17/18）
+
+| 条 | 要求 | 状态 | 证据 |
+|---|---|---|---|
+| 1 | /api/mcp 无 key 拒收；白板对话框一句话 → ~20s 排版 + 显示调用工具 | 机器侧✓；正向对话=用户浏览器 | curl 无 key → 401、错 key → 401（两次实测）；CHAT_PASSWORD 只在 Worker secret（本地 .dev.vars 没有），正向流程留给浏览器（浏览器已记住密码，录屏同录） |
+| 2 | 同学两条命令装插件 + Codex + Kimi 调 board_read | 机器侧✓；等同学确认 | marketplace 在 GitHub（bijian-marketplace → board-mcp v1.0.1）；本机从 GitHub 走同学同款两条命令装通；runs_recent 里 claude-code / codex / kimi 三个标签的 board_read 全 ok=true |
+| 3 | editor_setup / code_write / code_open / code_run，返回退出码和输出 | 机器侧✓；视觉=用户录屏 | 全链实测（.wrangler/sandbox-chain.mjs，x-mcp-client: verify）：editor_setup phase=ready（1 次）→ code_write fib.py 147 bytes → code_run exitCode=0 输出 [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]；五步全部 runs_recent 留痕 |
+| 4 | 同 3 + machine_status（容器指标） | 机器侧✓；视觉=用户录屏 | machine_status：available，2 核，cpuBusyPct 0.6%，mem 295/4096，cgroup v2（容器口径非宿主机）；code_open 返回 opened:false+原因属预期（浏览器没开 VS Code 元素）——用户开元素后此项即录屏内容 |
+| 5 | 手机排版 5 策略 5 会话并行 | 远程✓ | api.github.com 树里 phone-lab/ 28 个文件 |
+| 6 | hooks（CPU 检查 + 调用日志）+ 夜间 routine 日报 | 远程✓ | runs_recent 共 66 条（本次复查又 +5）；reports/2026-12-15→12-18 四份在仓库 |
+| 7 | 两个 agent 合作一款字体 | 远程✓ | /api/font/list：mcpfont currentVersion=2，versions [1,2]（v2 sha b0a4b9…，12,660 bytes）；白板字体已自动切 v2，cssFamily 未变 |
+
+### 踩坑与解决（当日新增）
+
+| # | 问题 | 解决 |
+|---|---|---|
+| 22 | 想本机复测对话框正向流程，curl /api/chat 永远 unauthorized | CHAT_PASSWORD 只存在 Worker secret（wrangler secret put），本地 .dev.vars 没有——正向流程只能在浏览器测（浏览器已记住）；这是设计如此，不是 bug |
+| 23 | Node 22 下 import { sleep } from "node:timers/promises" 报 does not provide an export named 'sleep' | 用 setTimeout 包一层 Promise 一行替代 |
+
+### 收尾动作
+
+- CLAUDE.md 规则沉淀（阶段 8 条目）
+- git add/commit + 推前密钥扫描 + api-push
+- 机器 30 分钟自动停（code-tools 有 auto-stop timer，无需手动关机）
+
+### 待办（全部是用户动作）
+
+1. 第 3、4 条视觉验收 + 录屏（指南：D:\AI Study\第二次课\第3-4条视觉验收指南.md，需直连）
+2. 第 1 条浏览器对话框正向流程（一句话 → 排版 → 工具调用记录），可同录屏
+3. 第 2 条同学确认 + 录屏；微信单发 MCP_KEY
+4. 飞书安装指引开共享（用户点分享或明确批准）
+5. 平台最终提交
