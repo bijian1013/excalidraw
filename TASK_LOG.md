@@ -302,6 +302,7 @@ fontlab/（progress.jsonl 17 行原样、inbox.md 2 条留言、lib.py/glyphs_up
 |---|---|---|
 | 22 | 想本机复测对话框正向流程，curl /api/chat 永远 unauthorized | CHAT_PASSWORD 只存在 Worker secret（wrangler secret put），本地 .dev.vars 没有——正向流程只能在浏览器测（浏览器已记住）；这是设计如此，不是 bug |
 | 23 | Node 22 下 import { sleep } from "node:timers/promises" 报 does not provide an export named 'sleep' | 用 setTimeout 包一层 Promise 一行替代 |
+| 24 | 日报连续多天显示 0 调用，但服务器日志明明有调用（12-21 用户录屏 40+ 次 + 同学晚间调用全被漏掉） | 两个因素叠加：GitHub 定时任务每次延迟 4–11 小时（23:00 的任务凌晨 3–6 点才跑）+ 脚本按"运行当天的北京日期"取名和开窗——凌晨跑的时候"当天"刚开始，全天调用都还没发生。修复：目标日改为 now−23h 所在的北京日，延迟跑自动覆盖前一整天，且能自愈重写之前写空的报告（12-19/12-20 显示 0 属实：那两天确实无用户调用） |
 
 ### 收尾动作
 

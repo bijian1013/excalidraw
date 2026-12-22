@@ -50,8 +50,15 @@ async function mcpCall(name, args) {
 // ---------------------------------------------------------------------------
 
 const beijingOffsetMs = 8 * 3600 * 1000;
-const beijingNow = new Date(Date.now() + beijingOffsetMs);
-const dayStr = beijingNow.toISOString().slice(0, 10); // YYYY-MM-DD (Beijing)
+// Target the Beijing day of (now - 23h), NOT "today": GitHub delays scheduled
+// runs by hours, so a 23:00-Beijing job often fires at 03:00-06:00 the NEXT
+// day. Using run-day would count only the first hours of the new day (always
+// ~0 calls) and skip the real traffic entirely. With now-23h:
+//   on-time 23:00 run -> reports that day 00:00 -> now (full day minus 1h)
+//   delayed 03:00 run -> reports the PREVIOUS day 00:00-24:00 (full, heals
+//   whatever the previous run wrote)
+const beijingRef = new Date(Date.now() + beijingOffsetMs - 23 * 3600 * 1000);
+const dayStr = beijingRef.toISOString().slice(0, 10); // YYYY-MM-DD (Beijing)
 const dayStartUtc = Date.parse(`${dayStr}T00:00:00Z`) - beijingOffsetMs;
 const dayEndUtc = dayStartUtc + 24 * 3600 * 1000;
 
@@ -156,7 +163,7 @@ const recentTable = stats.recent
 
 const report = `# MCP 调用日报 ${dayStr}
 
-> 自动生成于 GitHub Actions（北京时间 23:00；也可手动触发）。
+> 自动生成于 GitHub Actions（北京时间 23:00 定时；也可手动触发。若 GitHub 延迟数小时才跑，自动覆盖前一整天，日期以统计窗口为准）。
 > 数据来源：MCP 服务端调用日志（runs_recent），数字由代码统计，模型只负责文字。
 
 ## 概览
